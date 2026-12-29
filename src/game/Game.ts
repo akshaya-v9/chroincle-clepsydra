@@ -4,6 +4,7 @@ import { ClepsydraMechanism } from './ClepsydraMechanism';
 import { Environment } from './Environment';
 import { createParchmentCanvas } from './parchment';
 import { Player } from './Player';
+import { TimedGate } from './TimedGate';
 import { WaterMeter } from './WaterMeter';
 import type { GameConfig } from './types';
 
@@ -64,6 +65,7 @@ class PlayScene implements Scene {
   private environment = new Environment(960, 540);
   private mechanism = new ClepsydraMechanism();
   private waterMeter = new WaterMeter();
+  private gates: TimedGate[] = [];
 
   constructor(private readonly parchment: HTMLCanvasElement) {}
 
@@ -73,6 +75,10 @@ class PlayScene implements Scene {
     this.player = new Player(engine.width / 2, engine.height - 96);
     this.mechanism = new ClepsydraMechanism();
     this.waterMeter = new WaterMeter();
+    this.gates = [
+      new TimedGate({ x: 355, y: 368, w: 22, h: 98, phaseOffset: 0 }),
+      new TimedGate({ x: 583, y: 368, w: 22, h: 98, phaseOffset: 3.0 })
+    ];
   }
 
   update(dt: number, engine: EngineContext): void {
@@ -99,6 +105,9 @@ class PlayScene implements Scene {
       const active = !this.mechanism.isUnlocked() && !this.waterMeter.isEmpty();
       this.environment.update(dt);
       this.waterMeter.update(dt, active);
+      for (const gate of this.gates) {
+        gate.update(dt);
+      }
 
       if (!this.waterMeter.isEmpty()) {
         this.player.update(
@@ -112,6 +121,9 @@ class PlayScene implements Scene {
           },
           this.environment.platforms
         );
+        for (const gate of this.gates) {
+          gate.resolveCollision(this.player);
+        }
         const collected = this.mechanism.update(dt, this.player.getAABB());
         if (collected) {
           this.waterMeter.addWater(0.15);
@@ -125,6 +137,9 @@ class PlayScene implements Scene {
     ctx.drawImage(this.parchment, 0, 0, width, height);
 
     this.environment.render(ctx, this.waterMeter.getWaterRatio());
+    for (const gate of this.gates) {
+      gate.render(ctx);
+    }
     this.mechanism.render(ctx, width);
     this.waterMeter.render(ctx);
 
