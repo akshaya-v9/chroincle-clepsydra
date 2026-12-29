@@ -1,5 +1,6 @@
 import { Engine } from '../engine';
 import type { EngineContext, Scene } from '../engine';
+import { Environment } from './Environment';
 import { createParchmentCanvas } from './parchment';
 import { Player } from './Player';
 import type { GameConfig } from './types';
@@ -65,6 +66,7 @@ class PlayScene implements Scene {
   private pausePressed = true;
   private startPressed = true;
   private player = new Player(480, 270);
+  private environment = new Environment(960, 540);
 
   constructor(private readonly parchment: HTMLCanvasElement) {}
 
@@ -72,7 +74,8 @@ class PlayScene implements Scene {
     this.paused = false;
     this.pausePressed = true;
     this.startPressed = true;
-    this.player = new Player(engine.width / 2, engine.height / 2);
+    this.player = new Player(engine.width / 2, engine.height - 96);
+    this.environment = new Environment(engine.width, engine.height);
   }
 
   update(dt: number, engine: EngineContext): void {
@@ -89,11 +92,12 @@ class PlayScene implements Scene {
     this.startPressed = enterDown;
 
     if (!this.paused) {
+      this.environment.update(dt);
       this.player.update(dt, engine.input, {
         minX: 102,
         maxX: engine.width - 102,
         minY: 90,
-        maxY: engine.height - 84
+        maxY: engine.height - 94
       });
     }
   }
@@ -101,6 +105,8 @@ class PlayScene implements Scene {
   render(engine: EngineContext): void {
     const { ctx, width, height } = engine;
     ctx.drawImage(this.parchment, 0, 0, width, height);
+
+    this.environment.render(ctx);
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
