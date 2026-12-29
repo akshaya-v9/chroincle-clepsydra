@@ -10,14 +10,30 @@ export interface PlayerBounds {
   maxY: number;
 }
 
+interface DustParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  gold: boolean;
+}
+
 const FEET_OFFSET = 22;
 const GRAVITY = 1280;
-const MOVE_SPEED = 240;
-const ACCEL = 1800;
-const DECEL = 1600;
+const FALL_GRAVITY_MULT = 1.28;
+const MOVE_SPEED = 245;
+const ACCEL = 1900;
+const AIR_ACCEL = 1500;
+const DECEL = 1700;
+const AIR_DECEL = 420;
 const JUMP_SPEED = -520;
+const DOUBLE_JUMP_SPEED = -465;
 const COYOTE_TIME = 0.1;
-const JUMP_BUFFER_TIME = 0.1;
+const JUMP_BUFFER_TIME = 0.12;
+const MAX_JUMPS = 2;
 
 export class Player {
   x: number;
@@ -29,9 +45,14 @@ export class Player {
   private animState: PlayerAnimState = 'idle';
   private animTime = 0;
   private grounded = false;
+  private jumpsRemaining = MAX_JUMPS;
   private coyoteTimer = 0;
   private jumpBufferTimer = 0;
   private dropThroughTimer = 0;
+
+  private scaleX = 1;
+  private scaleY = 1;
+  private particles: DustParticle[] = [];
 
   constructor(x: number, y: number) {
     this.x = x;
@@ -47,21 +68,26 @@ export class Player {
   }
 
   update(dt: number, input: Input, bounds: PlayerBounds, platforms: Platform[] = []): void {
-    // 1. Horizontal movement with smooth acceleration & deceleration
+    const wasGrounded = this.grounded;
+
+    // 1. Horizontal movement with ground vs. air acceleration & friction
     const axis = input.getHorizontalAxis();
+    const accel = this.grounded ? ACCEL : AIR_ACCEL;
+    const decel = this.grounded ? DECEL : AIR_DECEL;
+
     if (axis !== 0) {
-      this.vx += axis * ACCEL * dt;
+      this.vx += axis * accel * dt;
       if (Math.abs(this.vx) > MOVE_SPEED) {
         this.vx = Math.sign(this.vx) * MOVE_SPEED;
       }
       this.facing = axis > 0 ? 1 : -1;
     } else {
-      const drop = DECEL * dt;
+      const drop = decel * dt;
       if (Math.abs(this.vx) <= drop) this.vx = 0;
       else this.vx -= Math.sign(this.vx) * drop;
     }
 
-    // 2. Jump buffering & coyote time
+    // 2. Jump buffering, coyote time, and double jump
     const jumpPressed =
       input.wasPressed('Space') || input.wasPressed('ArrowUp') || input.wasPressed('KeyW');
     const jumpReleased =
@@ -77,25 +103,29 @@ export class Player {
     if (dropPressed && this.grounded) {
       this.dropThroughTimer = 0.22;
       this.grounded = false;
+      this.coyoteTimer = 0;
     } else {
       this.dropThroughTimer = Math.max(0, this.dropThroughTimer - dt);
     }
 
-    if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
-      this.vy = JUMP_SPEED;
-      this.grounded = false;
-      this.coyoteTimer = 0;
-      this.jumpBufferTimer = 0;
+    if (this.jumpBufferTimer > 0) {
+      if (this.coyoteTimer > 0) {
+        this.performJump(JUMP_SPEED, false);
+      } else if (this.jumpsRemaining > 0) {
+        this.performJump(DOUBLE_JUMP_SPEED, true);
+      }
     }
 
-    // Variable jump height when key is released early
+    // Variable jump height when jump key is released early
     if (jumpReleased && this.vy < -180) {
       this.vy *= 0.55;
     }
 
-    // 3. Apply gravity & integrate position
+    // 3. Apply gravity (slightly heavier on descent for crisp feel)
     const prevFeetY = this.y + FEET_OFFSET;
-    this.vy = Math.min(this.vy + GRAVITY * dt, 780);
+    const prevVy = this.vy;
+    const grav = this.vy > 0 ? GRAVITY * FALL_GRAVITY_MULT : GRAVITY;
+    this.vy = Math.min(this.vy + grav * dt, 780);
     this.x += this.vx * dt;
     this.y += this.vy * dt;
 
@@ -136,7 +166,35 @@ export class Player {
       this.grounded = true;
     }
 
-    // 6. Animation state
+    // 6. Landing feedback & jump reset
+    if (this.grounded) {
+      this.jumpsRemaining = MAX_JUMPS;
+      if (!wasGrounded && prevVy > 160) {
+        this.scaleX = 1.22;
+        this.scaleY = 0.8;
+        this.spawnBurst(this.x, this.y + FEET_OFFSET, 6, false);
+      }
+    }
+
+    // Smoothly return squash & stretch back to normal
+    this.scaleX += (1 - this.scaleX) * Math.min(1, dt * 14);
+    this.scaleY += (1 - this.scaleY) * Math.min(1, dt * 14);
+
+    // 7. Update dust particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const pt = this.particles[i];
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vx *= 0.94;
+      pt.vy *= 0.94;
+    }
+
+    // 8. Animation state
     if (!this.grounded) {
       this.animState = this.vy < 0 ? 'jump' : 'fall';
       this.animTime += dt * 4;
@@ -149,7 +207,46 @@ export class Player {
     }
   }
 
+  private performJump(speed: number, isDouble: boolean): void {
+    this.vy = speed;
+    this.grounded = false;
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
+    this.jumpsRemaining = isDouble ? 0 : MAX_JUMPS - 1;
+    this.scaleX = 0.84;
+    this.scaleY = 1.18;
+    this.spawnBurst(this.x, this.y + FEET_OFFSET, isDouble ? 8 : 5, isDouble);
+  }
+
+  private spawnBurst(x: number, y: number, count: number, gold: boolean): void {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.PI + ((i + 0.5) / count) * Math.PI + (Math.random() - 0.5) * 0.35;
+      const spd = 28 + Math.random() * 58;
+      this.particles.push({
+        x: x + (Math.random() - 0.5) * 10,
+        y: y - 2,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd * 0.5,
+        life: 0.25 + Math.random() * 0.18,
+        maxLife: 0.43,
+        size: 2 + Math.random() * 2.2,
+        gold
+      });
+    }
+  }
+
   render(ctx: CanvasRenderingContext2D): void {
+    // 0. Jump / landing dust particles
+    for (const pt of this.particles) {
+      const alpha = Math.max(0, pt.life / pt.maxLife) * 0.72;
+      ctx.fillStyle = pt.gold
+        ? `rgba(218, 174, 72, ${alpha.toFixed(3)})`
+        : `rgba(116, 86, 52, ${alpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size * (pt.life / pt.maxLife), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     const isWalking = this.animState === 'walk';
     const isAirborne = this.animState === 'jump' || this.animState === 'fall';
     const bob = isWalking ? Math.abs(Math.sin(this.animTime)) * -4 : isAirborne ? -2 : Math.sin(this.animTime) * -1.8;
@@ -166,8 +263,10 @@ export class Player {
     ctx.ellipse(0, 22, isWalking ? 15 : 14, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.scale(this.facing, 1);
-    ctx.translate(0, bob);
+    // Squash & stretch anchored near the boots
+    ctx.translate(0, FEET_OFFSET);
+    ctx.scale(this.facing * this.scaleX, this.scaleY);
+    ctx.translate(0, -FEET_OFFSET + bob);
 
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
