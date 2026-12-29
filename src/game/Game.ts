@@ -218,7 +218,7 @@ class PlayScene implements Scene {
 
     this.gearTrain.render(ctx);
     this.puzzleRings.render(ctx);
-    this.environment.render(ctx, this.waterMeter.getWaterRatio());
+    this.environment.render(ctx, this.waterMeter.getWaterRatio(), this.waterMeter.getLevel());
     this.inkHazard.render(ctx);
     for (const gate of this.gates) {
       gate.render(ctx);

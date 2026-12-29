@@ -31,9 +31,26 @@ export class Environment {
     this.time += dt;
   }
 
-  render(ctx: CanvasRenderingContext2D, waterRatio = 1): void {
-    // 1. Subtle drifting gold dust motes behind platforms
-    this.renderDustMotes(ctx);
+  render(ctx: CanvasRenderingContext2D, waterRatio = 1, level = 1): void {
+    // 1. Subtle drifting gold/ember dust motes behind platforms
+    this.renderDustMotes(ctx, level >= 2);
+
+    // 2. High-pressure finale ambient vignette on Folio II+
+    if (level >= 2) {
+      const pulse = 0.08 + 0.04 * Math.sin(this.time * 3.6);
+      const grad = ctx.createRadialGradient(
+        this.width / 2,
+        this.height / 2,
+        this.height * 0.25,
+        this.width / 2,
+        this.height / 2,
+        this.width * 0.62
+      );
+      grad.addColorStop(0, 'rgba(138, 46, 36, 0)');
+      grad.addColorStop(1, `rgba(120, 32, 22, ${pulse.toFixed(3)})`);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
 
     // 2. Decorative stone pillar arches flanking the scene
     this.renderArchColumn(ctx, 92, 92, this.height - 166);
@@ -55,14 +72,17 @@ export class Environment {
     this.renderCandle(ctx, this.width - 224, this.height - 74);
   }
 
-  private renderDustMotes(ctx: CanvasRenderingContext2D): void {
+  private renderDustMotes(ctx: CanvasRenderingContext2D, highPressure = false): void {
     ctx.save();
+    const speedMult = highPressure ? 2.1 : 1;
     for (let i = 0; i < 18; i++) {
       const seed = i * 137.5;
-      const x = 110 + ((seed * 3.1 + this.time * (6 + (i % 5) * 2)) % (this.width - 220));
-      const y = 90 + ((seed * 1.7 + Math.sin(this.time * 0.7 + i) * 18) % (this.height - 180));
-      const alpha = 0.16 + 0.14 * Math.sin(this.time * 1.8 + i);
-      ctx.fillStyle = `rgba(186, 138, 52, ${alpha.toFixed(3)})`;
+      const x = 110 + ((seed * 3.1 + this.time * (6 + (i % 5) * 2) * speedMult) % (this.width - 220));
+      const y = 90 + ((seed * 1.7 + Math.sin(this.time * 0.7 * speedMult + i) * 18) % (this.height - 180));
+      const alpha = 0.16 + 0.14 * Math.sin(this.time * 1.8 * speedMult + i);
+      ctx.fillStyle = highPressure
+        ? `rgba(206, 108, 48, ${alpha.toFixed(3)})`
+        : `rgba(186, 138, 52, ${alpha.toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(x, y, 1.5 + (i % 2), 0, Math.PI * 2);
       ctx.fill();

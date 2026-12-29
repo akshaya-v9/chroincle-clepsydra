@@ -39,7 +39,8 @@ export class WaterMeter {
   update(dt: number, active: boolean): void {
     if (!active) return;
     this.elapsed += dt;
-    this.water = Math.max(0, this.water - this.drainRate * dt);
+    const rate = this.level >= 2 ? 0.032 : this.drainRate;
+    this.water = Math.max(0, this.water - rate * dt);
   }
 
   render(ctx: CanvasRenderingContext2D): void {
