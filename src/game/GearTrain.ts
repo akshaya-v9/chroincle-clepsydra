@@ -19,7 +19,7 @@ export class GearTrain {
     const cx = width / 2;
     const cy = height / 2 - 6;
 
-    // 4 intermeshing antique brass gears mounted behind the clepsydra dais
+    // 6 intermeshing antique brass gears mounted symmetrically behind the clepsydra dais
     this.gears = [
       // 0: Primary drive gear (center)
       { x: cx, y: cy, radius: 48, teeth: 16, angle: 0, omega: 0, parentIndex: null, color: 'rgba(180, 136, 58, 0.24)' },
@@ -28,7 +28,11 @@ export class GearTrain {
       // 2: Left meshed gear (medium, counter-rotating)
       { x: cx - 82, y: cy + 14, radius: 36, teeth: 12, angle: 0.15, omega: 0, parentIndex: 0, color: 'rgba(156, 114, 46, 0.22)' },
       // 3: Lower-left follower gear (coupled to gear 2, same direction as drive gear)
-      { x: cx - 134, y: cy + 52, radius: 24, teeth: 8, angle: 0, omega: 0, parentIndex: 2, color: 'rgba(128, 86, 36, 0.2)' }
+      { x: cx - 134, y: cy + 52, radius: 24, teeth: 8, angle: 0, omega: 0, parentIndex: 2, color: 'rgba(128, 86, 36, 0.2)' },
+      // 4: Lower-right follower gear (coupled to gear 1, same direction as drive gear)
+      { x: cx + 124, y: cy + 44, radius: 26, teeth: 9, angle: 0.2, omega: 0, parentIndex: 1, color: 'rgba(128, 86, 36, 0.2)' },
+      // 5: Upper-right escapement gear (coupled to gear 1, tiny high-speed crown wheel)
+      { x: cx + 104, y: cy - 36, radius: 20, teeth: 7, angle: 0.1, omega: 0, parentIndex: 1, color: 'rgba(170, 126, 48, 0.22)' }
     ];
   }
 
@@ -37,8 +41,12 @@ export class GearTrain {
     this.driveOmega += deltaOmega;
   }
 
-  update(dt: number, waterRatio: number, active: boolean): void {
-    const targetOmega = active && waterRatio > 0 ? this.targetBaseOmega * (0.45 + 0.75 * waterRatio) : 0;
+  update(dt: number, waterRatio: number, active: boolean, highPressure = false): void {
+    const pressureMult = highPressure ? 1.65 : 1;
+    const targetOmega =
+      active && waterRatio > 0
+        ? this.targetBaseOmega * pressureMult * (0.45 + 0.75 * waterRatio)
+        : 0;
 
     // Smooth momentum transfer toward target speed (inertia & damping)
     this.driveOmega += (targetOmega - this.driveOmega) * Math.min(1, dt * this.damping);

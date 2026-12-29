@@ -148,7 +148,12 @@ class PlayScene implements Scene {
       this.environment.update(dt);
       this.waterMeter.update(dt, active);
       this.feedback.update(dt);
-      this.gearTrain.update(dt, this.waterMeter.getWaterRatio(), active);
+      this.gearTrain.update(
+        dt,
+        this.waterMeter.getWaterRatio(),
+        active,
+        this.waterMeter.getLevel() >= 2
+      );
 
       if (!this.puzzleRings.isAligned() && (engine.input.wasPressed('KeyQ') || engine.input.wasPressed('KeyE'))) {
         this.sfx.playRingClick();
