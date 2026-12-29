@@ -2,6 +2,7 @@ import { Engine } from '../engine';
 import type { EngineContext, Scene } from '../engine';
 import { ClepsydraMechanism } from './ClepsydraMechanism';
 import { Environment } from './Environment';
+import { GearTrain } from './GearTrain';
 import { createParchmentCanvas } from './parchment';
 import { Player } from './Player';
 import { TimedGate } from './TimedGate';
@@ -66,6 +67,7 @@ class PlayScene implements Scene {
   private mechanism = new ClepsydraMechanism();
   private waterMeter = new WaterMeter();
   private gates: TimedGate[] = [];
+  private gearTrain = new GearTrain(960, 540);
 
   constructor(private readonly parchment: HTMLCanvasElement) {}
 
@@ -75,6 +77,7 @@ class PlayScene implements Scene {
     this.player = new Player(engine.width / 2, engine.height - 96);
     this.mechanism = new ClepsydraMechanism();
     this.waterMeter = new WaterMeter();
+    this.gearTrain = new GearTrain(engine.width, engine.height);
     this.gates = [
       new TimedGate({ x: 355, y: 368, w: 22, h: 98, phaseOffset: 0 }),
       new TimedGate({ x: 583, y: 368, w: 22, h: 98, phaseOffset: 3.0 })
@@ -105,6 +108,7 @@ class PlayScene implements Scene {
       const active = !this.mechanism.isUnlocked() && !this.waterMeter.isEmpty();
       this.environment.update(dt);
       this.waterMeter.update(dt, active);
+      this.gearTrain.update(dt, this.waterMeter.getWaterRatio(), active);
       for (const gate of this.gates) {
         gate.update(dt);
       }
@@ -127,6 +131,7 @@ class PlayScene implements Scene {
         const collected = this.mechanism.update(dt, this.player.getAABB());
         if (collected) {
           this.waterMeter.addWater(0.15);
+          this.gearTrain.impulse(2.8);
         }
       }
     }
@@ -136,6 +141,7 @@ class PlayScene implements Scene {
     const { ctx, width, height } = engine;
     ctx.drawImage(this.parchment, 0, 0, width, height);
 
+    this.gearTrain.render(ctx);
     this.environment.render(ctx, this.waterMeter.getWaterRatio());
     for (const gate of this.gates) {
       gate.render(ctx);
