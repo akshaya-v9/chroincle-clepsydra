@@ -21,6 +21,7 @@ export class TimedGate {
   private readonly cycleDuration: number;
   private timer: number;
   private openAmount = 0; // 0 = closed, 1 = fully open
+  private forcedOpen = false;
 
   constructor(opts: TimedGateOptions) {
     this.x = opts.x;
@@ -42,9 +43,15 @@ export class TimedGate {
     return this.openAmount > 0.65;
   }
 
+  setForcedOpen(open: boolean): void {
+    this.forcedOpen = open;
+  }
+
   update(dt: number): void {
-    this.timer = (this.timer + dt) % this.cycleDuration;
-    const target = this.isTargetOpen() ? 1 : 0;
+    if (!this.forcedOpen) {
+      this.timer = (this.timer + dt) % this.cycleDuration;
+    }
+    const target = this.forcedOpen || this.isTargetOpen() ? 1 : 0;
     const speed = 5.5;
     this.openAmount += (target - this.openAmount) * Math.min(1, dt * speed);
   }

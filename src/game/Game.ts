@@ -128,6 +128,9 @@ class PlayScene implements Scene {
         this.mechanism.reset();
         this.puzzleRings.reset();
         this.inkHazard.reset();
+        for (const gate of this.gates) {
+          gate.setForcedOpen(false);
+        }
         this.unsealedPlayed = false;
         this.player = new Player(engine.width / 2, engine.height - 96);
       }
@@ -149,8 +152,11 @@ class PlayScene implements Scene {
       if (this.puzzleRings.update(dt, engine.input)) {
         this.waterMeter.addWater(0.25);
         this.gearTrain.impulse(4.0);
+        for (const gate of this.gates) {
+          gate.setForcedOpen(true);
+        }
         this.sfx.playRingAlign();
-        this.feedback.spawn(engine.width / 2, 155, 'Astrolabe Aligned! +25% Water', '#946b28', 1.8);
+        this.feedback.spawn(engine.width / 2, 155, 'Astrolabe Aligned! Gates Opened', '#946b28', 1.9);
       }
       for (const gate of this.gates) {
         gate.update(dt);
