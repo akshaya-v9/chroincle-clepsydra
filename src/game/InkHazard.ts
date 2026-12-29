@@ -1,0 +1,113 @@
+import { intersectsAABB } from './Physics';
+import type { AABB } from './Physics';
+import type { Player } from './Player';
+
+interface InkBlot {
+  x: number;
+  y: number;
+  radius: number;
+  cycleDuration: number;
+  timer: number;
+}
+
+export class InkHazard {
+  private readonly blots: InkBlot[];
+  private hitCooldown = 0;
+
+  constructor() {
+    this.blots = [
+      { x: 205, y: 454, radius: 16, cycleDuration: 5.0, timer: 0 },
+      { x: 480, y: 454, radius: 18, cycleDuration: 6.0, timer: 2.2 },
+      { x: 755, y: 454, radius: 16, cycleDuration: 5.4, timer: 3.6 },
+      { x: 420, y: 254, radius: 14, cycleDuration: 6.5, timer: 1.0 }
+    ];
+  }
+
+  reset(): void {
+    this.hitCooldown = 0;
+  }
+
+  /**
+   * Updates hazard fade cycles and checks collision against the player.
+   * Returns true if the player took ink hazard damage this step.
+   */
+  update(dt: number, player: Player): boolean {
+    this.hitCooldown = Math.max(0, this.hitCooldown - dt);
+    const pBox = player.getAABB();
+    let hit = false;
+
+    for (const b of this.blots) {
+      b.timer = (b.timer + dt) % b.cycleDuration;
+      const alpha = this.getAlpha(b);
+
+      // Only deal damage when the ink blot is strongly materialized
+      if (alpha > 0.72 && this.hitCooldown <= 0) {
+        const bBox: AABB = {
+          x: b.x - b.radius * 0.8,
+          y: b.y - b.radius * 0.8,
+          w: b.radius * 1.6,
+          h: b.radius * 1.6
+        };
+        if (intersectsAABB(pBox, bBox)) {
+          this.hitCooldown = 1.1;
+          hit = true;
+          // Gentle knockback away from blot center
+          const dir = player.x < b.x ? -1 : 1;
+          player.vx = dir * 210;
+          player.vy = -260;
+        }
+      }
+    }
+
+    return hit;
+  }
+
+  private getAlpha(b: InkBlot): number {
+    const p = b.timer / b.cycleDuration;
+    if (p < 0.25) return (p / 0.25) * 0.95;        // Fade in
+    if (p < 0.55) return 0.95;                      // Active peak
+    if (p < 0.75) return ((0.75 - p) / 0.2) * 0.95; // Fade out
+    return 0;                                       // Dormant
+  }
+
+  render(ctx: CanvasRenderingContext2D): void {
+    for (const b of this.blots) {
+      const alpha = this.getAlpha(b);
+      if (alpha <= 0.03) continue;
+
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.globalAlpha = alpha;
+
+      // Outer warning scratch ring when nearing active phase
+      if (alpha > 0.65) {
+        ctx.strokeStyle = 'rgba(138, 46, 36, 0.75)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, b.radius + 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Central blotched ink splatter
+      ctx.fillStyle = '#241711';
+      ctx.beginPath();
+      ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Secondary organic marginalia droplets
+      ctx.beginPath();
+      ctx.arc(-b.radius * 0.72, -b.radius * 0.42, b.radius * 0.34, 0, Math.PI * 2);
+      ctx.arc(b.radius * 0.68, b.radius * 0.38, b.radius * 0.28, 0, Math.PI * 2);
+      ctx.arc(b.radius * 0.22, -b.radius * 0.78, b.radius * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle crimson rune core
+      ctx.fillStyle = '#8b2f24';
+      ctx.beginPath();
+      ctx.arc(0, 0, b.radius * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+}

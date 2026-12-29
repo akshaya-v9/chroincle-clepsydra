@@ -3,6 +3,7 @@ import type { EngineContext, Scene } from '../engine';
 import { ClepsydraMechanism } from './ClepsydraMechanism';
 import { Environment } from './Environment';
 import { GearTrain } from './GearTrain';
+import { InkHazard } from './InkHazard';
 import { createParchmentCanvas } from './parchment';
 import { Player } from './Player';
 import { PuzzleRings } from './PuzzleRings';
@@ -70,6 +71,7 @@ class PlayScene implements Scene {
   private gates: TimedGate[] = [];
   private gearTrain = new GearTrain(960, 540);
   private puzzleRings = new PuzzleRings(480, 232);
+  private inkHazard = new InkHazard();
 
   constructor(private readonly parchment: HTMLCanvasElement) {}
 
@@ -81,6 +83,7 @@ class PlayScene implements Scene {
     this.waterMeter = new WaterMeter();
     this.gearTrain = new GearTrain(engine.width, engine.height);
     this.puzzleRings = new PuzzleRings(engine.width / 2, 232);
+    this.inkHazard = new InkHazard();
     this.gates = [
       new TimedGate({ x: 355, y: 368, w: 22, h: 98, phaseOffset: 0 }),
       new TimedGate({ x: 583, y: 368, w: 22, h: 98, phaseOffset: 3.0 })
@@ -106,6 +109,7 @@ class PlayScene implements Scene {
         }
         this.mechanism.reset();
         this.puzzleRings.reset();
+        this.inkHazard.reset();
         this.player = new Player(engine.width / 2, engine.height - 96);
       }
 
@@ -141,6 +145,9 @@ class PlayScene implements Scene {
           this.waterMeter.addWater(0.15);
           this.gearTrain.impulse(2.8);
         }
+        if (active && this.inkHazard.update(dt, this.player)) {
+          this.waterMeter.addWater(-0.12);
+        }
       }
     }
   }
@@ -152,6 +159,7 @@ class PlayScene implements Scene {
     this.gearTrain.render(ctx);
     this.puzzleRings.render(ctx);
     this.environment.render(ctx, this.waterMeter.getWaterRatio());
+    this.inkHazard.render(ctx);
     for (const gate of this.gates) {
       gate.render(ctx);
     }
