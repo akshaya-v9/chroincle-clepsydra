@@ -1,6 +1,7 @@
 import { Engine } from '../engine';
 import type { EngineContext, Scene } from '../engine';
 import { createParchmentCanvas } from './parchment';
+import { Player } from './Player';
 import type { GameConfig } from './types';
 
 class TitleScene implements Scene {
@@ -32,7 +33,6 @@ class TitleScene implements Scene {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    // Subtle decorative divider above title
     ctx.strokeStyle = 'rgba(138, 46, 36, 0.45)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -64,16 +64,18 @@ class PlayScene implements Scene {
   private paused = false;
   private pausePressed = true;
   private startPressed = true;
+  private player = new Player(480, 270);
 
   constructor(private readonly parchment: HTMLCanvasElement) {}
 
-  enter(): void {
+  enter(engine: EngineContext): void {
     this.paused = false;
     this.pausePressed = true;
     this.startPressed = true;
+    this.player = new Player(engine.width / 2, engine.height / 2);
   }
 
-  update(_dt: number, engine: EngineContext): void {
+  update(dt: number, engine: EngineContext): void {
     const pauseDown = engine.input.isDown('Escape') || engine.input.isDown('KeyP');
     const enterDown = engine.input.isDown('Enter') || engine.input.isDown('Space');
 
@@ -85,6 +87,15 @@ class PlayScene implements Scene {
 
     this.pausePressed = pauseDown;
     this.startPressed = enterDown;
+
+    if (!this.paused) {
+      this.player.update(dt, engine.input, {
+        minX: 102,
+        maxX: engine.width - 102,
+        minY: 90,
+        maxY: engine.height - 84
+      });
+    }
   }
 
   render(engine: EngineContext): void {
@@ -95,25 +106,22 @@ class PlayScene implements Scene {
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#5c3b1e';
     ctx.font = 'italic 14px Georgia, serif';
-    ctx.fillText('Folio I  •  Press Esc or P to pause', 92, 42);
+    ctx.fillText('Folio I  •  WASD / Arrows to move  •  Esc or P to pause', 92, 42);
 
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(72, 46, 22, 0.42)';
-    ctx.font = 'italic 22px Georgia, serif';
-    ctx.fillText('Manuscript Viewport Ready', width / 2, height / 2);
+    this.player.render(ctx);
 
     if (this.paused) {
       ctx.fillStyle = 'rgba(42, 26, 12, 0.48)';
       ctx.fillRect(0, 0, width, height);
 
-      // Paused parchment card
       ctx.fillStyle = '#efe0bc';
       ctx.strokeStyle = 'rgba(72, 46, 22, 0.78)';
       ctx.lineWidth = 2;
       ctx.fillRect(width / 2 - 170, height / 2 - 64, 340, 128);
       ctx.strokeRect(width / 2 - 170, height / 2 - 64, 340, 128);
 
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       ctx.fillStyle = '#3b2412';
       ctx.font = 'bold 30px Georgia, serif';
       ctx.fillText('Paused', width / 2, height / 2 - 14);
