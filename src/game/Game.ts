@@ -3,6 +3,7 @@ import type { EngineContext, Scene } from '../engine';
 import { ClepsydraMechanism } from './ClepsydraMechanism';
 import { Environment } from './Environment';
 import { GearTrain } from './GearTrain';
+import { HUD } from './HUD';
 import { InkHazard } from './InkHazard';
 import { createParchmentCanvas } from './parchment';
 import { Player } from './Player';
@@ -72,6 +73,7 @@ class PlayScene implements Scene {
   private gearTrain = new GearTrain(960, 540);
   private puzzleRings = new PuzzleRings(480, 232);
   private inkHazard = new InkHazard();
+  private hud = new HUD();
 
   constructor(private readonly parchment: HTMLCanvasElement) {}
 
@@ -166,54 +168,37 @@ class PlayScene implements Scene {
     this.mechanism.render(ctx, width);
     this.waterMeter.render(ctx);
 
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillStyle = '#5c3b1e';
-    ctx.font = 'italic 13px Georgia, serif';
-    ctx.fillText('A/D move  •  W/Space jump  •  S drop  •  Esc/P pause  •  R reset', 92, 34);
+    this.hud.renderStatusBadge(
+      ctx,
+      258,
+      62,
+      this.puzzleRings.isAligned() ? 'Astrolabe Aligned' : 'Astrolabe Unaligned',
+      this.puzzleRings.isAligned()
+    );
+    this.hud.renderBottomBar(ctx, width, height, this.puzzleRings.isAligned());
 
     this.player.render(ctx);
 
     if (this.waterMeter.isEmpty() && !this.mechanism.isUnlocked()) {
-      ctx.fillStyle = 'rgba(42, 26, 12, 0.5)';
-      ctx.fillRect(0, 0, width, height);
-
-      ctx.fillStyle = '#efe0bc';
-      ctx.strokeStyle = 'rgba(138, 46, 36, 0.85)';
-      ctx.lineWidth = 2;
-      ctx.fillRect(width / 2 - 180, height / 2 - 64, 360, 128);
-      ctx.strokeRect(width / 2 - 180, height / 2 - 64, 360, 128);
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#7e2d24';
-      ctx.font = 'bold 28px Georgia, serif';
-      ctx.fillText('Time Exhausted', width / 2, height / 2 - 14);
-
-      ctx.fillStyle = '#5c3b1e';
-      ctx.font = 'italic 15px Georgia, serif';
-      ctx.fillText('Press R to retry this folio', width / 2, height / 2 + 24);
+      this.hud.renderOverlayCard(
+        ctx,
+        width,
+        height,
+        'Time Exhausted',
+        'Press R to retry this folio',
+        'rgba(138, 46, 36, 0.85)',
+        '#7e2d24'
+      );
     }
 
     if (this.paused) {
-      ctx.fillStyle = 'rgba(42, 26, 12, 0.48)';
-      ctx.fillRect(0, 0, width, height);
-
-      ctx.fillStyle = '#efe0bc';
-      ctx.strokeStyle = 'rgba(72, 46, 22, 0.78)';
-      ctx.lineWidth = 2;
-      ctx.fillRect(width / 2 - 170, height / 2 - 64, 340, 128);
-      ctx.strokeRect(width / 2 - 170, height / 2 - 64, 340, 128);
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#3b2412';
-      ctx.font = 'bold 30px Georgia, serif';
-      ctx.fillText('Paused', width / 2, height / 2 - 14);
-
-      ctx.fillStyle = '#6c4726';
-      ctx.font = 'italic 15px Georgia, serif';
-      ctx.fillText('Press Esc, P, or Enter to resume', width / 2, height / 2 + 24);
+      this.hud.renderOverlayCard(
+        ctx,
+        width,
+        height,
+        'Paused',
+        'Press Esc, P, or Enter to resume'
+      );
     }
   }
 }
