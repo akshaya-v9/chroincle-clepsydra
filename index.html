@@ -8,6 +8,18 @@
   <body>
     <main class="game-shell">
       <canvas id="game-canvas" aria-label="Chronicle Clepsydra game canvas"></canvas>
+      <div class="controls-bar" role="toolbar" aria-label="Game controls">
+        <button id="btn-start" type="button" class="ui-btn">Start</button>
+        <button id="btn-restart" type="button" class="ui-btn">Restart</button>
+        <label class="timer-label" for="timer-select">Timer</label>
+        <select id="timer-select" class="ui-select" aria-label="Set folio timer duration">
+          <option value="30">30s</option>
+          <option value="45" selected>45s</option>
+          <option value="60">60s</option>
+          <option value="90">90s</option>
+        </select>
+        <button id="btn-timer-set" type="button" class="ui-btn">Set Timer</button>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

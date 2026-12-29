@@ -2,7 +2,7 @@ export class WaterMeter {
   private water = 1; // 0..1
   private level = 1;
   private elapsed = 0;
-  private readonly drainRate = 0.022; // ~45 seconds per folio
+  private durationSeconds = 45;
 
   getLevel(): number {
     return this.level;
@@ -36,10 +36,21 @@ export class WaterMeter {
     this.elapsed = 0;
   }
 
+  setDuration(seconds: number): void {
+    this.durationSeconds = Math.max(10, seconds);
+    this.water = 1;
+    this.elapsed = 0;
+  }
+
+  getDuration(): number {
+    return this.durationSeconds;
+  }
+
   update(dt: number, active: boolean): void {
     if (!active) return;
     this.elapsed += dt;
-    const rate = this.level >= 2 ? 0.032 : this.drainRate;
+    const baseRate = 1 / this.durationSeconds;
+    const rate = this.level >= 2 ? baseRate * 1.4 : baseRate;
     this.water = Math.max(0, this.water - rate * dt);
   }
 
