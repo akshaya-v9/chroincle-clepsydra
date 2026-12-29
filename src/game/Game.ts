@@ -208,7 +208,7 @@ class PlayScene implements Scene {
             this.sfx.playUnsealed();
           }
         }
-        if (active && this.inkHazard.update(dt, this.player)) {
+        if (active && this.inkHazard.update(dt, this.player, this.waterMeter.getLevel())) {
           this.waterMeter.addWater(-0.12);
           this.sfx.playHurt();
           this.feedback.spawn(this.player.x, this.player.y - 34, '-12% Water', '#8b2f24', 1.2);

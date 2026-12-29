@@ -4,10 +4,14 @@ import type { Player } from './Player';
 
 interface InkBlot {
   x: number;
+  baseX: number;
   y: number;
   radius: number;
   cycleDuration: number;
   timer: number;
+  moveRange: number;
+  moveSpeed: number;
+  movePhase: number;
 }
 
 interface InkSplash {
@@ -26,10 +30,10 @@ export class InkHazard {
 
   constructor() {
     this.blots = [
-      { x: 205, y: 454, radius: 16, cycleDuration: 5.0, timer: 0 },
-      { x: 480, y: 454, radius: 18, cycleDuration: 6.0, timer: 2.2 },
-      { x: 755, y: 454, radius: 16, cycleDuration: 5.4, timer: 3.6 },
-      { x: 420, y: 254, radius: 14, cycleDuration: 6.5, timer: 1.0 }
+      { x: 205, baseX: 205, y: 454, radius: 16, cycleDuration: 5.0, timer: 0, moveRange: 58, moveSpeed: 1.5, movePhase: 0 },
+      { x: 480, baseX: 480, y: 454, radius: 18, cycleDuration: 6.0, timer: 2.2, moveRange: 72, moveSpeed: 1.2, movePhase: 1.6 },
+      { x: 755, baseX: 755, y: 454, radius: 16, cycleDuration: 5.4, timer: 3.6, moveRange: 58, moveSpeed: 1.6, movePhase: 3.1 },
+      { x: 420, baseX: 420, y: 254, radius: 14, cycleDuration: 6.5, timer: 1.0, moveRange: 44, moveSpeed: 1.8, movePhase: 0.8 }
     ];
   }
 
@@ -42,8 +46,10 @@ export class InkHazard {
    * Updates hazard fade cycles and checks collision against the player.
    * Returns true if the player took ink hazard damage this step.
    */
-  update(dt: number, player: Player): boolean {
+  update(dt: number, player: Player, level = 1): boolean {
     this.hitCooldown = Math.max(0, this.hitCooldown - dt);
+    const highPressure = level >= 2;
+    const cycleMult = highPressure ? 1.3 : 1;
 
     for (let i = this.splashes.length - 1; i >= 0; i--) {
       const s = this.splashes[i];
@@ -61,7 +67,13 @@ export class InkHazard {
     let hit = false;
 
     for (const b of this.blots) {
-      b.timer = (b.timer + dt) % b.cycleDuration;
+      b.timer = (b.timer + dt * cycleMult) % b.cycleDuration;
+      if (highPressure) {
+        b.movePhase += dt * b.moveSpeed;
+        b.x = b.baseX + Math.sin(b.movePhase) * b.moveRange;
+      } else {
+        b.x = b.baseX;
+      }
       const alpha = this.getAlpha(b);
 
       // Only deal damage when the ink blot is strongly materialized
