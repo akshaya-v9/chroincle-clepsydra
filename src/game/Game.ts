@@ -4,6 +4,7 @@ import { ClepsydraMechanism } from './ClepsydraMechanism';
 import { Environment } from './Environment';
 import { createParchmentCanvas } from './parchment';
 import { Player } from './Player';
+import { WaterMeter } from './WaterMeter';
 import type { GameConfig } from './types';
 
 class TitleScene implements Scene {
@@ -62,6 +63,7 @@ class PlayScene implements Scene {
   private player = new Player(480, 270);
   private environment = new Environment(960, 540);
   private mechanism = new ClepsydraMechanism();
+  private waterMeter = new WaterMeter();
 
   constructor(private readonly parchment: HTMLCanvasElement) {}
 
@@ -70,6 +72,7 @@ class PlayScene implements Scene {
     this.environment = new Environment(engine.width, engine.height);
     this.player = new Player(engine.width / 2, engine.height - 96);
     this.mechanism = new ClepsydraMechanism();
+    this.waterMeter = new WaterMeter();
   }
 
   update(dt: number, engine: EngineContext): void {
@@ -84,21 +87,36 @@ class PlayScene implements Scene {
 
     if (!this.paused) {
       if (engine.input.wasPressed('KeyR')) {
+        if (this.mechanism.isUnlocked()) {
+          this.waterMeter.advanceLevel();
+        } else {
+          this.waterMeter.reset(this.waterMeter.getLevel());
+        }
         this.mechanism.reset();
+        this.player = new Player(engine.width / 2, engine.height - 96);
       }
+
+      const active = !this.mechanism.isUnlocked() && !this.waterMeter.isEmpty();
       this.environment.update(dt);
-      this.player.update(
-        dt,
-        engine.input,
-        {
-          minX: 102,
-          maxX: engine.width - 102,
-          minY: 90,
-          maxY: engine.height - 96
-        },
-        this.environment.platforms
-      );
-      this.mechanism.update(dt, this.player.getAABB());
+      this.waterMeter.update(dt, active);
+
+      if (!this.waterMeter.isEmpty()) {
+        this.player.update(
+          dt,
+          engine.input,
+          {
+            minX: 102,
+            maxX: engine.width - 102,
+            minY: 90,
+            maxY: engine.height - 96
+          },
+          this.environment.platforms
+        );
+        const collected = this.mechanism.update(dt, this.player.getAABB());
+        if (collected) {
+          this.waterMeter.addWater(0.15);
+        }
+      }
     }
   }
 
@@ -108,14 +126,36 @@ class PlayScene implements Scene {
 
     this.environment.render(ctx);
     this.mechanism.render(ctx, width);
+    this.waterMeter.render(ctx);
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#5c3b1e';
-    ctx.font = 'italic 14px Georgia, serif';
-    ctx.fillText('Folio I  •  A/D or Arrows to move  •  W/Up/Space to jump  •  S/Down to drop  •  Esc/P pause', 92, 42);
+    ctx.font = 'italic 13px Georgia, serif';
+    ctx.fillText('A/D move  •  W/Space jump  •  S drop  •  Esc/P pause  •  R reset', 92, 34);
 
     this.player.render(ctx);
+
+    if (this.waterMeter.isEmpty() && !this.mechanism.isUnlocked()) {
+      ctx.fillStyle = 'rgba(42, 26, 12, 0.5)';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.fillStyle = '#efe0bc';
+      ctx.strokeStyle = 'rgba(138, 46, 36, 0.85)';
+      ctx.lineWidth = 2;
+      ctx.fillRect(width / 2 - 180, height / 2 - 64, 360, 128);
+      ctx.strokeRect(width / 2 - 180, height / 2 - 64, 360, 128);
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#7e2d24';
+      ctx.font = 'bold 28px Georgia, serif';
+      ctx.fillText('Time Exhausted', width / 2, height / 2 - 14);
+
+      ctx.fillStyle = '#5c3b1e';
+      ctx.font = 'italic 15px Georgia, serif';
+      ctx.fillText('Press R to retry this folio', width / 2, height / 2 + 24);
+    }
 
     if (this.paused) {
       ctx.fillStyle = 'rgba(42, 26, 12, 0.48)';
