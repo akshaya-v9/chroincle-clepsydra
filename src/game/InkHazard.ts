@@ -10,9 +10,19 @@ interface InkBlot {
   timer: number;
 }
 
+interface InkSplash {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+}
+
 export class InkHazard {
   private readonly blots: InkBlot[];
   private hitCooldown = 0;
+  private splashes: InkSplash[] = [];
 
   constructor() {
     this.blots = [
@@ -25,6 +35,7 @@ export class InkHazard {
 
   reset(): void {
     this.hitCooldown = 0;
+    this.splashes = [];
   }
 
   /**
@@ -33,6 +44,19 @@ export class InkHazard {
    */
   update(dt: number, player: Player): boolean {
     this.hitCooldown = Math.max(0, this.hitCooldown - dt);
+
+    for (let i = this.splashes.length - 1; i >= 0; i--) {
+      const s = this.splashes[i];
+      s.life -= dt;
+      if (s.life <= 0) {
+        this.splashes.splice(i, 1);
+        continue;
+      }
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      s.vy += 260 * dt;
+    }
+
     const pBox = player.getAABB();
     let hit = false;
 
@@ -41,7 +65,7 @@ export class InkHazard {
       const alpha = this.getAlpha(b);
 
       // Only deal damage when the ink blot is strongly materialized
-      if (alpha > 0.72 && this.hitCooldown <= 0) {
+      if (alpha > 0.72 && this.hitCooldown <= 0 && !player.isInvulnerable()) {
         const bBox: AABB = {
           x: b.x - b.radius * 0.8,
           y: b.y - b.radius * 0.8,
@@ -51,15 +75,29 @@ export class InkHazard {
         if (intersectsAABB(pBox, bBox)) {
           this.hitCooldown = 1.1;
           hit = true;
-          // Gentle knockback away from blot center
           const dir = player.x < b.x ? -1 : 1;
-          player.vx = dir * 210;
-          player.vy = -260;
+          player.triggerHurt(dir * 220, -270);
+          this.spawnSplash(player.x, player.y + 8);
         }
       }
     }
 
     return hit;
+  }
+
+  private spawnSplash(x: number, y: number): void {
+    for (let i = 0; i < 10; i++) {
+      const angle = (i / 10) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
+      const spd = 45 + Math.random() * 85;
+      this.splashes.push({
+        x,
+        y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 45,
+        life: 0.35 + Math.random() * 0.2,
+        maxLife: 0.55
+      });
+    }
   }
 
   private getAlpha(b: InkBlot): number {
@@ -108,6 +146,15 @@ export class InkHazard {
       ctx.fill();
 
       ctx.restore();
+    }
+
+    // Impact ink splash droplets
+    for (const s of this.splashes) {
+      const a = Math.max(0, s.life / s.maxLife);
+      ctx.fillStyle = `rgba(42, 24, 16, ${(a * 0.85).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 2.2 + a * 2, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 }

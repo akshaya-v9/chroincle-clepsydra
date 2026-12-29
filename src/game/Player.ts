@@ -53,6 +53,7 @@ export class Player {
 
   private scaleX = 1;
   private scaleY = 1;
+  private invulnTimer = 0;
   private particles: DustParticle[] = [];
 
   constructor(x: number, y: number) {
@@ -93,8 +94,23 @@ export class Player {
     return this.grounded;
   }
 
+  isInvulnerable(): boolean {
+    return this.invulnTimer > 0;
+  }
+
+  triggerHurt(knockbackVx: number, knockbackVy: number): void {
+    this.vx = knockbackVx;
+    this.vy = knockbackVy;
+    this.grounded = false;
+    this.invulnTimer = 1.1;
+    this.scaleX = 1.2;
+    this.scaleY = 0.82;
+    this.spawnBurst(this.x, this.y, 7, false);
+  }
+
   update(dt: number, input: Input, bounds: PlayerBounds, platforms: Platform[] = []): void {
     const wasGrounded = this.grounded;
+    this.invulnTimer = Math.max(0, this.invulnTimer - dt);
 
     // 1. Horizontal movement with ground vs. air acceleration & friction
     const axis = input.getHorizontalAxis();
@@ -248,6 +264,11 @@ export class Player {
 
     ctx.save();
     ctx.translate(this.x, this.y);
+
+    // Invulnerability blink after ink hazard hit
+    if (this.invulnTimer > 0 && Math.floor(this.invulnTimer * 14) % 2 === 0) {
+      ctx.globalAlpha = 0.45;
+    }
 
     // 1. Ink-wash ground shadow
     ctx.fillStyle = this.grounded ? 'rgba(58, 36, 16, 0.24)' : 'rgba(58, 36, 16, 0.1)';
