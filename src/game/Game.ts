@@ -123,8 +123,13 @@ class PlayScene implements Scene {
 
       if (engine.input.wasPressed('KeyR') || advancePressed) {
         if (this.mechanism.isUnlocked()) {
-          this.waterMeter.advanceLevel();
-          this.feedback.spawn(engine.width / 2, 120, `Folio ${this.waterMeter.getLevel()}`, '#5c3b1e', 1.5);
+          if (this.waterMeter.getLevel() >= 2) {
+            this.waterMeter.reset(1);
+            this.feedback.spawn(engine.width / 2, 120, 'New Chronicle', '#946b28', 1.5);
+          } else {
+            this.waterMeter.advanceLevel();
+            this.feedback.spawn(engine.width / 2, 120, `Folio ${this.waterMeter.getLevel()}`, '#5c3b1e', 1.5);
+          }
         } else {
           this.waterMeter.reset(this.waterMeter.getLevel());
           this.feedback.spawn(engine.width / 2, 120, 'Folio Reset', '#7e2d24', 1.2);
@@ -254,7 +259,17 @@ class PlayScene implements Scene {
     this.player.render(ctx);
     this.feedback.render(ctx);
 
-    if (this.waterMeter.isEmpty() && !this.mechanism.isUnlocked()) {
+    if (this.mechanism.isUnlocked() && this.waterMeter.getLevel() >= 2) {
+      this.hud.renderOverlayCard(
+        ctx,
+        width,
+        height,
+        'Chronicle Complete',
+        `Folio II sealed in ${this.waterMeter.getElapsedSeconds().toFixed(1)}s  •  Press Enter or R to replay`,
+        'rgba(180, 134, 48, 0.92)',
+        '#5c3b1e'
+      );
+    } else if (this.waterMeter.isEmpty() && !this.mechanism.isUnlocked()) {
       this.hud.renderOverlayCard(
         ctx,
         width,
