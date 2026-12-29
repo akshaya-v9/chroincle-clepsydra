@@ -116,15 +116,19 @@ class PlayScene implements Scene {
       this.paused = false;
     }
 
-    if (!this.paused) {
+    if (!this.paused || engine.input.wasPressed('KeyR')) {
       const advancePressed =
         this.mechanism.isUnlocked() &&
         (engine.input.wasPressed('Enter') || engine.input.wasPressed('Space'));
 
       if (engine.input.wasPressed('KeyR') || advancePressed) {
+        this.paused = false;
+        this.feedback.reset();
         if (this.mechanism.isUnlocked()) {
           if (this.waterMeter.getLevel() >= 2) {
             this.waterMeter.reset(1);
+            this.hasMoved = false;
+            this.hasJumped = false;
             this.feedback.spawn(engine.width / 2, 120, 'New Chronicle', '#946b28', 1.5);
           } else {
             this.waterMeter.advanceLevel();
