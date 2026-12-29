@@ -1,16 +1,13 @@
 import { Engine } from '../engine';
 import type { EngineContext, Scene } from '../engine';
+import { createParchmentCanvas } from './parchment';
 import type { GameConfig } from './types';
-
-function drawFrame({ ctx, width, height }: EngineContext): void {
-  ctx.strokeStyle = 'rgba(201, 169, 106, 0.22)';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(20, 20, width - 40, height - 40);
-}
 
 class TitleScene implements Scene {
   private elapsed = 0;
   private startPressed = true;
+
+  constructor(private readonly parchment: HTMLCanvasElement) {}
 
   enter(): void {
     this.elapsed = 0;
@@ -29,23 +26,37 @@ class TitleScene implements Scene {
 
   render(engine: EngineContext): void {
     const { ctx, width, height } = engine;
-    drawFrame(engine);
+    ctx.drawImage(this.parchment, 0, 0, width, height);
 
-    const pulse = 0.6 + 0.4 * Math.sin(this.elapsed * 3);
+    const pulse = 0.62 + 0.38 * Math.sin(this.elapsed * 2.8);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
-    ctx.fillStyle = '#c9a96a';
-    ctx.font = '600 44px Georgia, serif';
+    // Subtle decorative divider above title
+    ctx.strokeStyle = 'rgba(138, 46, 36, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(width / 2 - 120, height / 2 - 74);
+    ctx.lineTo(width / 2 + 120, height / 2 - 74);
+    ctx.stroke();
+
+    ctx.fillStyle = '#3b2412';
+    ctx.font = 'bold 46px Georgia, serif';
     ctx.fillText('Chronicle Clepsydra', width / 2, height / 2 - 28);
 
-    ctx.fillStyle = '#9aa8ba';
-    ctx.font = '15px system-ui, sans-serif';
-    ctx.fillText('960 × 540 logical canvas • Fixed-timestep engine', width / 2, height / 2 + 16);
+    ctx.fillStyle = '#7e2d24';
+    ctx.font = 'italic 16px Georgia, serif';
+    ctx.fillText('An Illuminated Tale of Measured Time', width / 2, height / 2 + 18);
 
-    ctx.fillStyle = `rgba(230, 237, 243, ${pulse.toFixed(2)})`;
-    ctx.font = '500 18px system-ui, sans-serif';
-    ctx.fillText('Press Enter or Space to Start', width / 2, height / 2 + 78);
+    ctx.strokeStyle = 'rgba(138, 46, 36, 0.45)';
+    ctx.beginPath();
+    ctx.moveTo(width / 2 - 120, height / 2 + 48);
+    ctx.lineTo(width / 2 + 120, height / 2 + 48);
+    ctx.stroke();
+
+    ctx.fillStyle = `rgba(59, 36, 18, ${pulse.toFixed(2)})`;
+    ctx.font = '600 18px Georgia, serif';
+    ctx.fillText('Press Enter or Space to Begin', width / 2, height / 2 + 92);
   }
 }
 
@@ -53,6 +64,8 @@ class PlayScene implements Scene {
   private paused = false;
   private pausePressed = true;
   private startPressed = true;
+
+  constructor(private readonly parchment: HTMLCanvasElement) {}
 
   enter(): void {
     this.paused = false;
@@ -76,30 +89,37 @@ class PlayScene implements Scene {
 
   render(engine: EngineContext): void {
     const { ctx, width, height } = engine;
-    drawFrame(engine);
+    ctx.drawImage(this.parchment, 0, 0, width, height);
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = '#8b949e';
-    ctx.font = '13px system-ui, sans-serif';
-    ctx.fillText('PLAYING • Press Esc or P to pause', 36, 32);
+    ctx.fillStyle = '#5c3b1e';
+    ctx.font = 'italic 14px Georgia, serif';
+    ctx.fillText('Folio I  •  Press Esc or P to pause', 92, 42);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(201, 169, 106, 0.45)';
-    ctx.font = '500 20px system-ui, sans-serif';
-    ctx.fillText('Game Viewport Ready', width / 2, height / 2);
+    ctx.fillStyle = 'rgba(72, 46, 22, 0.42)';
+    ctx.font = 'italic 22px Georgia, serif';
+    ctx.fillText('Manuscript Viewport Ready', width / 2, height / 2);
 
     if (this.paused) {
-      ctx.fillStyle = 'rgba(7, 9, 14, 0.62)';
+      ctx.fillStyle = 'rgba(42, 26, 12, 0.48)';
       ctx.fillRect(0, 0, width, height);
 
-      ctx.fillStyle = '#e6edf3';
-      ctx.font = '600 32px Georgia, serif';
+      // Paused parchment card
+      ctx.fillStyle = '#efe0bc';
+      ctx.strokeStyle = 'rgba(72, 46, 22, 0.78)';
+      ctx.lineWidth = 2;
+      ctx.fillRect(width / 2 - 170, height / 2 - 64, 340, 128);
+      ctx.strokeRect(width / 2 - 170, height / 2 - 64, 340, 128);
+
+      ctx.fillStyle = '#3b2412';
+      ctx.font = 'bold 30px Georgia, serif';
       ctx.fillText('Paused', width / 2, height / 2 - 14);
 
-      ctx.fillStyle = '#9aa8ba';
-      ctx.font = '15px system-ui, sans-serif';
+      ctx.fillStyle = '#6c4726';
+      ctx.font = 'italic 15px Georgia, serif';
       ctx.fillText('Press Esc, P, or Enter to resume', width / 2, height / 2 + 24);
     }
   }
@@ -109,14 +129,18 @@ export class Game {
   private readonly engine: Engine;
 
   constructor(canvas: HTMLCanvasElement, config?: Partial<GameConfig>) {
+    const width = config?.width ?? 960;
+    const height = config?.height ?? 540;
+    const parchment = createParchmentCanvas(width, height);
+
     this.engine = new Engine(canvas, {
-      width: config?.width ?? 960,
-      height: config?.height ?? 540,
-      backgroundColor: config?.backgroundColor ?? '#0f1621'
+      width,
+      height,
+      backgroundColor: config?.backgroundColor ?? '#e6cf9e'
     });
 
-    this.engine.registerScene('title', new TitleScene());
-    this.engine.registerScene('play', new PlayScene());
+    this.engine.registerScene('title', new TitleScene(parchment));
+    this.engine.registerScene('play', new PlayScene(parchment));
   }
 
   start(): void {
