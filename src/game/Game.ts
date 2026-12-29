@@ -86,11 +86,6 @@ class PlayScene implements Scene {
 
   constructor(private readonly parchment: HTMLCanvasElement) {}
 
-  setTimerDuration(seconds: number): void {
-    this.waterMeter.setDuration(seconds);
-    this.feedback.spawn(480, 120, `Timer set to ${seconds}s`, '#5c3b1e', 1.3);
-  }
-
   enter(engine: EngineContext): void {
     this.paused = false;
     this.environment = new Environment(engine.width, engine.height);
@@ -305,8 +300,6 @@ class PlayScene implements Scene {
 export class Game {
   private readonly engine: Engine;
 
-  private playScene: PlayScene;
-
   constructor(canvas: HTMLCanvasElement, config?: Partial<GameConfig>) {
     const width = config?.width ?? 960;
     const height = config?.height ?? 540;
@@ -318,33 +311,8 @@ export class Game {
       backgroundColor: config?.backgroundColor ?? '#e6cf9e'
     });
 
-    this.playScene = new PlayScene(parchment);
     this.engine.registerScene('title', new TitleScene(parchment));
-    this.engine.registerScene('play', this.playScene);
-
-    this.bindUIControls();
-  }
-
-  private bindUIControls(): void {
-    const startBtn = document.getElementById('btn-start');
-    const restartBtn = document.getElementById('btn-restart');
-    const timerBtn = document.getElementById('btn-timer-set');
-    const timerSelect = document.getElementById('timer-select') as HTMLSelectElement | null;
-
-    startBtn?.addEventListener('click', () => {
-      this.engine.switchScene('play');
-    });
-
-    restartBtn?.addEventListener('click', () => {
-      this.engine.switchScene('play');
-    });
-
-    timerBtn?.addEventListener('click', () => {
-      const secs = Number(timerSelect?.value ?? 45);
-      if (Number.isFinite(secs) && secs >= 10) {
-        this.playScene.setTimerDuration(secs);
-      }
-    });
+    this.engine.registerScene('play', new PlayScene(parchment));
   }
 
   start(): void {
