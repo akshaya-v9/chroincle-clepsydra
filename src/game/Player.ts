@@ -1,14 +1,17 @@
 import type { Platform } from './Environment';
 import type { Input } from './Input';
+import {
+  applyGravity,
+  getBodyAABB,
+  integratePosition,
+  resolveOneWayPlatforms,
+  resolveWorldBounds
+} from './Physics';
+import type { AABB, PhysicsBody, WorldBounds } from './Physics';
 
 export type PlayerAnimState = 'idle' | 'walk' | 'jump' | 'fall';
 
-export interface PlayerBounds {
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-}
+export type PlayerBounds = WorldBounds;
 
 interface DustParticle {
   x: number;
@@ -22,8 +25,6 @@ interface DustParticle {
 }
 
 const FEET_OFFSET = 22;
-const GRAVITY = 1280;
-const FALL_GRAVITY_MULT = 1.28;
 const MOVE_SPEED = 245;
 const ACCEL = 1900;
 const AIR_ACCEL = 1500;
@@ -61,6 +62,31 @@ export class Player {
 
   getState(): PlayerAnimState {
     return this.animState;
+  }
+
+  getAABB(): AABB {
+    return getBodyAABB(this.asPhysicsBody());
+  }
+
+  private asPhysicsBody(): PhysicsBody {
+    return {
+      x: this.x,
+      y: this.y,
+      vx: this.vx,
+      vy: this.vy,
+      halfWidth: 11,
+      feetOffset: FEET_OFFSET,
+      headOffset: 24,
+      grounded: this.grounded
+    };
+  }
+
+  private syncFromBody(body: PhysicsBody): void {
+    this.x = body.x;
+    this.y = body.y;
+    this.vx = body.vx;
+    this.vy = body.vy;
+    this.grounded = body.grounded;
   }
 
   isGrounded(): boolean {
@@ -121,50 +147,16 @@ export class Player {
       this.vy *= 0.55;
     }
 
-    // 3. Apply gravity (slightly heavier on descent for crisp feel)
+    // 3. Gravity, integration, and collision resolution via Physics system
     const prevFeetY = this.y + FEET_OFFSET;
     const prevVy = this.vy;
-    const grav = this.vy > 0 ? GRAVITY * FALL_GRAVITY_MULT : GRAVITY;
-    this.vy = Math.min(this.vy + grav * dt, 780);
-    this.x += this.vx * dt;
-    this.y += this.vy * dt;
+    const body = this.asPhysicsBody();
 
-    // 4. One-way platform landing collision
-    this.grounded = false;
-    const nextFeetY = this.y + FEET_OFFSET;
-
-    if (this.vy >= 0) {
-      for (const p of platforms) {
-        const withinX = this.x + 11 > p.x && this.x - 11 < p.x + p.w;
-        const canDrop = p.style !== 'stone' || p.y < bounds.maxY;
-        if (canDrop && this.dropThroughTimer > 0) continue;
-
-        if (withinX && prevFeetY <= p.y + 6 && nextFeetY >= p.y) {
-          this.y = p.y - FEET_OFFSET;
-          this.vy = 0;
-          this.grounded = true;
-          break;
-        }
-      }
-    }
-
-    // 5. Clamp to manuscript margins
-    if (this.x < bounds.minX) {
-      this.x = bounds.minX;
-      this.vx = 0;
-    } else if (this.x > bounds.maxX) {
-      this.x = bounds.maxX;
-      this.vx = 0;
-    }
-
-    if (this.y < bounds.minY) {
-      this.y = bounds.minY;
-      if (this.vy < 0) this.vy = 0;
-    } else if (this.y > bounds.maxY) {
-      this.y = bounds.maxY;
-      this.vy = 0;
-      this.grounded = true;
-    }
+    applyGravity(body, dt);
+    integratePosition(body, dt);
+    resolveOneWayPlatforms(body, prevFeetY, platforms, bounds.maxY, this.dropThroughTimer > 0);
+    resolveWorldBounds(body, bounds);
+    this.syncFromBody(body);
 
     // 6. Landing feedback & jump reset
     if (this.grounded) {
