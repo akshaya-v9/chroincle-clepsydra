@@ -11,6 +11,7 @@ import { createParchmentCanvas } from './parchment';
 import { Player } from './Player';
 import { PuzzleRings } from './PuzzleRings';
 import { TimedGate } from './TimedGate';
+import { TutorialRoom } from './TutorialRoom';
 import { WaterMeter } from './WaterMeter';
 import type { GameConfig } from './types';
 
@@ -78,7 +79,10 @@ class PlayScene implements Scene {
   private hud = new HUD();
   private feedback = new Feedback();
   private sfx = new SoundFX();
+  private tutorial = new TutorialRoom();
   private unsealedPlayed = false;
+  private hasMoved = false;
+  private hasJumped = false;
 
   constructor(private readonly parchment: HTMLCanvasElement) {}
 
@@ -93,6 +97,8 @@ class PlayScene implements Scene {
     this.inkHazard = new InkHazard();
     this.feedback = new Feedback();
     this.unsealedPlayed = false;
+    this.hasMoved = false;
+    this.hasJumped = false;
     this.sfx.unlock();
     this.gates = [
       new TimedGate({ x: 355, y: 368, w: 22, h: 98, phaseOffset: 0 }),
@@ -151,11 +157,15 @@ class PlayScene implements Scene {
       }
 
       if (!this.waterMeter.isEmpty()) {
+        if (engine.input.getHorizontalAxis() !== 0) {
+          this.hasMoved = true;
+        }
         if (
           engine.input.wasPressed('Space') ||
           engine.input.wasPressed('ArrowUp') ||
           engine.input.wasPressed('KeyW')
         ) {
+          this.hasJumped = true;
           this.sfx.playJump();
         }
         this.player.update(
@@ -204,6 +214,17 @@ class PlayScene implements Scene {
       gate.render(ctx);
     }
     this.mechanism.render(ctx, width);
+    this.tutorial.render(
+      ctx,
+      {
+        level: this.waterMeter.getLevel(),
+        hasMoved: this.hasMoved,
+        hasJumped: this.hasJumped,
+        ringsAligned: this.puzzleRings.isAligned(),
+        sealsCollected: this.mechanism.getCollectedCount()
+      },
+      width
+    );
     this.waterMeter.render(ctx);
 
     this.hud.renderStatusBadge(
