@@ -7,23 +7,18 @@ import type { GameConfig } from './types';
 
 class TitleScene implements Scene {
   private elapsed = 0;
-  private startPressed = true;
 
   constructor(private readonly parchment: HTMLCanvasElement) {}
 
   enter(): void {
     this.elapsed = 0;
-    this.startPressed = true;
   }
 
   update(dt: number, engine: EngineContext): void {
     this.elapsed += dt;
-    const enterDown = engine.input.isDown('Enter') || engine.input.isDown('Space');
-
-    if (enterDown && !this.startPressed) {
+    if (engine.input.wasPressed('Enter') || engine.input.wasPressed('Space')) {
       engine.switchScene('play');
     }
-    this.startPressed = enterDown;
   }
 
   render(engine: EngineContext): void {
@@ -63,8 +58,6 @@ class TitleScene implements Scene {
 
 class PlayScene implements Scene {
   private paused = false;
-  private pausePressed = true;
-  private startPressed = true;
   private player = new Player(480, 270);
   private environment = new Environment(960, 540);
 
@@ -72,33 +65,33 @@ class PlayScene implements Scene {
 
   enter(engine: EngineContext): void {
     this.paused = false;
-    this.pausePressed = true;
-    this.startPressed = true;
-    this.player = new Player(engine.width / 2, engine.height - 96);
     this.environment = new Environment(engine.width, engine.height);
+    this.player = new Player(engine.width / 2, engine.height - 96);
   }
 
   update(dt: number, engine: EngineContext): void {
-    const pauseDown = engine.input.isDown('Escape') || engine.input.isDown('KeyP');
-    const enterDown = engine.input.isDown('Enter') || engine.input.isDown('Space');
+    const pausePressed = engine.input.wasPressed('Escape') || engine.input.wasPressed('KeyP');
+    const resumePressed = pausePressed || engine.input.wasPressed('Enter');
 
-    if (!this.paused && pauseDown && !this.pausePressed) {
+    if (!this.paused && pausePressed) {
       this.paused = true;
-    } else if (this.paused && ((pauseDown && !this.pausePressed) || (enterDown && !this.startPressed))) {
+    } else if (this.paused && resumePressed) {
       this.paused = false;
     }
 
-    this.pausePressed = pauseDown;
-    this.startPressed = enterDown;
-
     if (!this.paused) {
       this.environment.update(dt);
-      this.player.update(dt, engine.input, {
-        minX: 102,
-        maxX: engine.width - 102,
-        minY: 90,
-        maxY: engine.height - 94
-      });
+      this.player.update(
+        dt,
+        engine.input,
+        {
+          minX: 102,
+          maxX: engine.width - 102,
+          minY: 90,
+          maxY: engine.height - 96
+        },
+        this.environment.platforms
+      );
     }
   }
 
@@ -112,7 +105,7 @@ class PlayScene implements Scene {
     ctx.textBaseline = 'top';
     ctx.fillStyle = '#5c3b1e';
     ctx.font = 'italic 14px Georgia, serif';
-    ctx.fillText('Folio I  •  WASD / Arrows to move  •  Esc or P to pause', 92, 42);
+    ctx.fillText('Folio I  •  A/D or Arrows to move  •  W/Up/Space to jump  •  S/Down to drop  •  Esc/P pause', 92, 42);
 
     this.player.render(ctx);
 

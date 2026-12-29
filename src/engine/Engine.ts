@@ -117,6 +117,7 @@ export class Engine {
 
     while (this.accumulator >= this.fixedStep) {
       this.activeScene?.update(this.fixedStep, this.engineContext);
+      this.input.endFrame();
       this.accumulator -= this.fixedStep;
     }
 

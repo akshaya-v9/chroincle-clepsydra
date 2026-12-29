@@ -1,6 +1,7 @@
+import type { Platform } from './Environment';
 import type { Input } from './Input';
 
-export type PlayerAnimState = 'idle' | 'walk';
+export type PlayerAnimState = 'idle' | 'walk' | 'jump' | 'fall';
 
 export interface PlayerBounds {
   minX: number;
@@ -9,14 +10,28 @@ export interface PlayerBounds {
   maxY: number;
 }
 
+const FEET_OFFSET = 22;
+const GRAVITY = 1280;
+const MOVE_SPEED = 240;
+const ACCEL = 1800;
+const DECEL = 1600;
+const JUMP_SPEED = -520;
+const COYOTE_TIME = 0.1;
+const JUMP_BUFFER_TIME = 0.1;
+
 export class Player {
   x: number;
   y: number;
-  readonly speed = 195;
+  vx = 0;
+  vy = 0;
 
   private facing: 1 | -1 = 1;
   private animState: PlayerAnimState = 'idle';
   private animTime = 0;
+  private grounded = false;
+  private coyoteTimer = 0;
+  private jumpBufferTimer = 0;
+  private dropThroughTimer = 0;
 
   constructor(x: number, y: number) {
     this.x = x;
@@ -27,55 +42,130 @@ export class Player {
     return this.animState;
   }
 
-  update(dt: number, input: Input, bounds: PlayerBounds): void {
-    let dx = 0;
-    let dy = 0;
+  isGrounded(): boolean {
+    return this.grounded;
+  }
 
-    if (input.isDown('ArrowLeft') || input.isDown('KeyA')) dx -= 1;
-    if (input.isDown('ArrowRight') || input.isDown('KeyD')) dx += 1;
-    if (input.isDown('ArrowUp') || input.isDown('KeyW')) dy -= 1;
-    if (input.isDown('ArrowDown') || input.isDown('KeyS')) dy += 1;
+  update(dt: number, input: Input, bounds: PlayerBounds, platforms: Platform[] = []): void {
+    // 1. Horizontal movement with smooth acceleration & deceleration
+    const axis = input.getHorizontalAxis();
+    if (axis !== 0) {
+      this.vx += axis * ACCEL * dt;
+      if (Math.abs(this.vx) > MOVE_SPEED) {
+        this.vx = Math.sign(this.vx) * MOVE_SPEED;
+      }
+      this.facing = axis > 0 ? 1 : -1;
+    } else {
+      const drop = DECEL * dt;
+      if (Math.abs(this.vx) <= drop) this.vx = 0;
+      else this.vx -= Math.sign(this.vx) * drop;
+    }
 
-    if (dx !== 0 || dy !== 0) {
-      const len = Math.hypot(dx, dy);
-      dx /= len;
-      dy /= len;
+    // 2. Jump buffering & coyote time
+    const jumpPressed =
+      input.wasPressed('Space') || input.wasPressed('ArrowUp') || input.wasPressed('KeyW');
+    const jumpReleased =
+      input.wasReleased('Space') || input.wasReleased('ArrowUp') || input.wasReleased('KeyW');
+    const dropPressed = input.wasPressed('ArrowDown') || input.wasPressed('KeyS');
 
-      this.x += dx * this.speed * dt;
-      this.y += dy * this.speed * dt;
+    if (jumpPressed) this.jumpBufferTimer = JUMP_BUFFER_TIME;
+    else this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
 
-      if (dx < 0) this.facing = -1;
-      else if (dx > 0) this.facing = 1;
+    if (this.grounded) this.coyoteTimer = COYOTE_TIME;
+    else this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
 
+    if (dropPressed && this.grounded) {
+      this.dropThroughTimer = 0.22;
+      this.grounded = false;
+    } else {
+      this.dropThroughTimer = Math.max(0, this.dropThroughTimer - dt);
+    }
+
+    if (this.jumpBufferTimer > 0 && this.coyoteTimer > 0) {
+      this.vy = JUMP_SPEED;
+      this.grounded = false;
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
+    }
+
+    // Variable jump height when key is released early
+    if (jumpReleased && this.vy < -180) {
+      this.vy *= 0.55;
+    }
+
+    // 3. Apply gravity & integrate position
+    const prevFeetY = this.y + FEET_OFFSET;
+    this.vy = Math.min(this.vy + GRAVITY * dt, 780);
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+
+    // 4. One-way platform landing collision
+    this.grounded = false;
+    const nextFeetY = this.y + FEET_OFFSET;
+
+    if (this.vy >= 0) {
+      for (const p of platforms) {
+        const withinX = this.x + 11 > p.x && this.x - 11 < p.x + p.w;
+        const canDrop = p.style !== 'stone' || p.y < bounds.maxY;
+        if (canDrop && this.dropThroughTimer > 0) continue;
+
+        if (withinX && prevFeetY <= p.y + 6 && nextFeetY >= p.y) {
+          this.y = p.y - FEET_OFFSET;
+          this.vy = 0;
+          this.grounded = true;
+          break;
+        }
+      }
+    }
+
+    // 5. Clamp to manuscript margins
+    if (this.x < bounds.minX) {
+      this.x = bounds.minX;
+      this.vx = 0;
+    } else if (this.x > bounds.maxX) {
+      this.x = bounds.maxX;
+      this.vx = 0;
+    }
+
+    if (this.y < bounds.minY) {
+      this.y = bounds.minY;
+      if (this.vy < 0) this.vy = 0;
+    } else if (this.y > bounds.maxY) {
+      this.y = bounds.maxY;
+      this.vy = 0;
+      this.grounded = true;
+    }
+
+    // 6. Animation state
+    if (!this.grounded) {
+      this.animState = this.vy < 0 ? 'jump' : 'fall';
+      this.animTime += dt * 4;
+    } else if (Math.abs(this.vx) > 12) {
       this.animState = 'walk';
       this.animTime += dt * 10;
     } else {
       this.animState = 'idle';
       this.animTime += dt * 2.4;
     }
-
-    // Clamp to manuscript margins
-    this.x = Math.max(bounds.minX, Math.min(bounds.maxX, this.x));
-    this.y = Math.max(bounds.minY, Math.min(bounds.maxY, this.y));
   }
 
   render(ctx: CanvasRenderingContext2D): void {
     const isWalking = this.animState === 'walk';
-    const bob = isWalking ? Math.abs(Math.sin(this.animTime)) * -4 : Math.sin(this.animTime) * -1.8;
-    const stride = isWalking ? Math.sin(this.animTime) * 7 : 0;
-    const armSwing = isWalking ? Math.sin(this.animTime + Math.PI) * 6 : Math.sin(this.animTime) * 1.5;
-    const cloakSway = isWalking ? Math.sin(this.animTime) * 3 : Math.sin(this.animTime * 0.8) * 1.2;
+    const isAirborne = this.animState === 'jump' || this.animState === 'fall';
+    const bob = isWalking ? Math.abs(Math.sin(this.animTime)) * -4 : isAirborne ? -2 : Math.sin(this.animTime) * -1.8;
+    const stride = isWalking ? Math.sin(this.animTime) * 7 : isAirborne ? 4 : 0;
+    const armSwing = isWalking ? Math.sin(this.animTime + Math.PI) * 6 : isAirborne ? -8 : Math.sin(this.animTime) * 1.5;
+    const cloakSway = isWalking ? Math.sin(this.animTime) * 3 : isAirborne ? (this.animState === 'fall' ? 5 : -3) : Math.sin(this.animTime * 0.8) * 1.2;
 
     ctx.save();
     ctx.translate(this.x, this.y);
 
     // 1. Ink-wash ground shadow
-    ctx.fillStyle = 'rgba(58, 36, 16, 0.24)';
+    ctx.fillStyle = this.grounded ? 'rgba(58, 36, 16, 0.24)' : 'rgba(58, 36, 16, 0.1)';
     ctx.beginPath();
     ctx.ellipse(0, 22, isWalking ? 15 : 14, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Flip horizontally for facing direction
     ctx.scale(this.facing, 1);
     ctx.translate(0, bob);
 
@@ -97,7 +187,7 @@ export class Player {
     ctx.fill();
     ctx.stroke();
 
-    // 4. Scholar's robe / cloak (deep indigo ink with subtle sway)
+    // 4. Scholar's robe / cloak
     ctx.fillStyle = '#2f3d56';
     ctx.strokeStyle = '#1f140c';
     ctx.lineWidth = 2;
@@ -118,7 +208,7 @@ export class Player {
     ctx.lineTo(12 + cloakSway * 0.5, 15.5);
     ctx.stroke();
 
-    // Sash / stole
+    // Crimson stole
     ctx.fillStyle = '#8b2f24';
     ctx.beginPath();
     ctx.moveTo(-3, -4);
@@ -140,13 +230,11 @@ export class Player {
     ctx.lineTo(6, 7);
     ctx.stroke();
 
-    // Brass miniature hourglass glow
     ctx.fillStyle = 'rgba(222, 178, 76, 0.28)';
     ctx.beginPath();
     ctx.arc(8, 12, 8, 0, Math.PI * 2);
     ctx.fill();
 
-    // Hourglass frame
     ctx.fillStyle = '#d4a64a';
     ctx.strokeStyle = '#3b2412';
     ctx.lineWidth = 1.2;
