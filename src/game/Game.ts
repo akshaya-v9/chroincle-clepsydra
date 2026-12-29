@@ -117,7 +117,11 @@ class PlayScene implements Scene {
     }
 
     if (!this.paused) {
-      if (engine.input.wasPressed('KeyR')) {
+      const advancePressed =
+        this.mechanism.isUnlocked() &&
+        (engine.input.wasPressed('Enter') || engine.input.wasPressed('Space'));
+
+      if (engine.input.wasPressed('KeyR') || advancePressed) {
         if (this.mechanism.isUnlocked()) {
           this.waterMeter.advanceLevel();
           this.feedback.spawn(engine.width / 2, 120, `Folio ${this.waterMeter.getLevel()}`, '#5c3b1e', 1.5);
