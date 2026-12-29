@@ -124,7 +124,7 @@ class PlayScene implements Scene {
     const { ctx, width, height } = engine;
     ctx.drawImage(this.parchment, 0, 0, width, height);
 
-    this.environment.render(ctx);
+    this.environment.render(ctx, this.waterMeter.getWaterRatio());
     this.mechanism.render(ctx, width);
     this.waterMeter.render(ctx);
 

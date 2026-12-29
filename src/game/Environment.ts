@@ -31,7 +31,7 @@ export class Environment {
     this.time += dt;
   }
 
-  render(ctx: CanvasRenderingContext2D): void {
+  render(ctx: CanvasRenderingContext2D, waterRatio = 1): void {
     // 1. Subtle drifting gold dust motes behind platforms
     this.renderDustMotes(ctx);
 
@@ -45,7 +45,7 @@ export class Environment {
     }
 
     // 4. Environment props
-    this.renderClepsydra(ctx, this.width / 2, 268);
+    this.renderClepsydra(ctx, this.width / 2, 268, waterRatio);
     this.renderBookStack(ctx, 165, 340, ['#7e2d24', '#2f3d56', '#5a4326']);
     this.renderBookStack(ctx, 765, 340, ['#2f3d56', '#6b3b24']);
     this.renderInkwell(ctx, 250, 340);
@@ -165,7 +165,14 @@ export class Environment {
     ctx.restore();
   }
 
-  private renderClepsydra(ctx: CanvasRenderingContext2D, x: number, baseY: number): void {
+  private renderClepsydra(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    baseY: number,
+    waterRatio: number
+  ): void {
+    const ratio = Math.max(0, Math.min(1, waterRatio));
+    const isLow = ratio < 0.25;
     ctx.save();
     ctx.translate(x, baseY);
 
@@ -210,31 +217,36 @@ export class Environment {
     ctx.fill();
     ctx.stroke();
 
-    // Water levels (gentle breathing cycle)
-    const cycle = (this.time * 0.25) % 1;
-    const upperLevel = 1 - cycle * 0.6;
-    const lowerLevel = 0.2 + cycle * 0.6;
+    // Water levels matched directly to the WaterMeter ratio
+    const upperLevel = ratio;
+    const lowerLevel = 1 - ratio;
 
-    // Upper water
-    ctx.fillStyle = 'rgba(64, 134, 168, 0.68)';
-    ctx.beginPath();
-    ctx.moveTo(-11 * upperLevel, -35 - 20 * upperLevel);
-    ctx.lineTo(11 * upperLevel, -35 - 20 * upperLevel);
-    ctx.quadraticCurveTo(7 * upperLevel, -37, 0, -35);
-    ctx.quadraticCurveTo(-7 * upperLevel, -37, -11 * upperLevel, -35 - 20 * upperLevel);
-    ctx.closePath();
-    ctx.fill();
+    // Upper water (drains as time passes)
+    if (upperLevel > 0.02) {
+      ctx.fillStyle = isLow ? 'rgba(186, 78, 44, 0.72)' : 'rgba(64, 134, 168, 0.68)';
+      ctx.beginPath();
+      ctx.moveTo(-11 * upperLevel, -35 - 22 * upperLevel);
+      ctx.lineTo(11 * upperLevel, -35 - 22 * upperLevel);
+      ctx.quadraticCurveTo(7 * upperLevel, -37, 0, -35);
+      ctx.quadraticCurveTo(-7 * upperLevel, -37, -11 * upperLevel, -35 - 22 * upperLevel);
+      ctx.closePath();
+      ctx.fill();
+    }
 
-    // Lower water
-    ctx.fillStyle = 'rgba(56, 118, 152, 0.72)';
-    ctx.fillRect(-10, -9 - 14 * lowerLevel, 20, 14 * lowerLevel);
+    // Lower water (fills as upper bowl drains)
+    if (lowerLevel > 0.02) {
+      ctx.fillStyle = isLow ? 'rgba(148, 56, 36, 0.74)' : 'rgba(56, 118, 152, 0.72)';
+      ctx.fillRect(-10, -9 - 18 * lowerLevel, 20, 18 * lowerLevel);
+    }
 
-    // Animated falling water drip
-    const dripY = -33 + ((this.time * 38) % 20);
-    ctx.fillStyle = 'rgba(92, 168, 202, 0.9)';
-    ctx.beginPath();
-    ctx.arc(0, dripY, 1.8, 0, Math.PI * 2);
-    ctx.fill();
+    // Animated falling water drip while water remains
+    if (ratio > 0) {
+      const dripY = -33 + ((this.time * 38) % 20);
+      ctx.fillStyle = isLow ? 'rgba(200, 92, 52, 0.9)' : 'rgba(92, 168, 202, 0.9)';
+      ctx.beginPath();
+      ctx.arc(0, dripY, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
   }
