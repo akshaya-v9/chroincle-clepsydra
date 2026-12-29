@@ -5,6 +5,7 @@ import { Environment } from './Environment';
 import { GearTrain } from './GearTrain';
 import { createParchmentCanvas } from './parchment';
 import { Player } from './Player';
+import { PuzzleRings } from './PuzzleRings';
 import { TimedGate } from './TimedGate';
 import { WaterMeter } from './WaterMeter';
 import type { GameConfig } from './types';
@@ -68,6 +69,7 @@ class PlayScene implements Scene {
   private waterMeter = new WaterMeter();
   private gates: TimedGate[] = [];
   private gearTrain = new GearTrain(960, 540);
+  private puzzleRings = new PuzzleRings(480, 232);
 
   constructor(private readonly parchment: HTMLCanvasElement) {}
 
@@ -78,6 +80,7 @@ class PlayScene implements Scene {
     this.mechanism = new ClepsydraMechanism();
     this.waterMeter = new WaterMeter();
     this.gearTrain = new GearTrain(engine.width, engine.height);
+    this.puzzleRings = new PuzzleRings(engine.width / 2, 232);
     this.gates = [
       new TimedGate({ x: 355, y: 368, w: 22, h: 98, phaseOffset: 0 }),
       new TimedGate({ x: 583, y: 368, w: 22, h: 98, phaseOffset: 3.0 })
@@ -102,6 +105,7 @@ class PlayScene implements Scene {
           this.waterMeter.reset(this.waterMeter.getLevel());
         }
         this.mechanism.reset();
+        this.puzzleRings.reset();
         this.player = new Player(engine.width / 2, engine.height - 96);
       }
 
@@ -109,6 +113,10 @@ class PlayScene implements Scene {
       this.environment.update(dt);
       this.waterMeter.update(dt, active);
       this.gearTrain.update(dt, this.waterMeter.getWaterRatio(), active);
+      if (this.puzzleRings.update(dt, engine.input)) {
+        this.waterMeter.addWater(0.25);
+        this.gearTrain.impulse(4.0);
+      }
       for (const gate of this.gates) {
         gate.update(dt);
       }
@@ -142,6 +150,7 @@ class PlayScene implements Scene {
     ctx.drawImage(this.parchment, 0, 0, width, height);
 
     this.gearTrain.render(ctx);
+    this.puzzleRings.render(ctx);
     this.environment.render(ctx, this.waterMeter.getWaterRatio());
     for (const gate of this.gates) {
       gate.render(ctx);
