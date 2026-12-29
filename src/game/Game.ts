@@ -1,5 +1,6 @@
 import { Engine } from '../engine';
 import type { EngineContext, Scene } from '../engine';
+import { SoundFX } from './Audio';
 import { ClepsydraMechanism } from './ClepsydraMechanism';
 import { Environment } from './Environment';
 import { Feedback } from './Feedback';
@@ -76,6 +77,8 @@ class PlayScene implements Scene {
   private inkHazard = new InkHazard();
   private hud = new HUD();
   private feedback = new Feedback();
+  private sfx = new SoundFX();
+  private unsealedPlayed = false;
 
   constructor(private readonly parchment: HTMLCanvasElement) {}
 
@@ -89,6 +92,8 @@ class PlayScene implements Scene {
     this.puzzleRings = new PuzzleRings(engine.width / 2, 232);
     this.inkHazard = new InkHazard();
     this.feedback = new Feedback();
+    this.unsealedPlayed = false;
+    this.sfx.unlock();
     this.gates = [
       new TimedGate({ x: 355, y: 368, w: 22, h: 98, phaseOffset: 0 }),
       new TimedGate({ x: 583, y: 368, w: 22, h: 98, phaseOffset: 3.0 })
@@ -117,7 +122,13 @@ class PlayScene implements Scene {
         this.mechanism.reset();
         this.puzzleRings.reset();
         this.inkHazard.reset();
+        this.unsealedPlayed = false;
         this.player = new Player(engine.width / 2, engine.height - 96);
+      }
+
+      if (engine.input.wasPressed('KeyM')) {
+        const muted = this.sfx.toggleMute();
+        this.feedback.spawn(engine.width / 2, 120, muted ? 'Sound Muted' : 'Sound On', '#5c3b1e', 1.0);
       }
 
       const active = !this.mechanism.isUnlocked() && !this.waterMeter.isEmpty();
@@ -125,9 +136,14 @@ class PlayScene implements Scene {
       this.waterMeter.update(dt, active);
       this.feedback.update(dt);
       this.gearTrain.update(dt, this.waterMeter.getWaterRatio(), active);
+
+      if (!this.puzzleRings.isAligned() && (engine.input.wasPressed('KeyQ') || engine.input.wasPressed('KeyE'))) {
+        this.sfx.playRingClick();
+      }
       if (this.puzzleRings.update(dt, engine.input)) {
         this.waterMeter.addWater(0.25);
         this.gearTrain.impulse(4.0);
+        this.sfx.playRingAlign();
         this.feedback.spawn(engine.width / 2, 155, 'Astrolabe Aligned! +25% Water', '#946b28', 1.8);
       }
       for (const gate of this.gates) {
@@ -135,6 +151,13 @@ class PlayScene implements Scene {
       }
 
       if (!this.waterMeter.isEmpty()) {
+        if (
+          engine.input.wasPressed('Space') ||
+          engine.input.wasPressed('ArrowUp') ||
+          engine.input.wasPressed('KeyW')
+        ) {
+          this.sfx.playJump();
+        }
         this.player.update(
           dt,
           engine.input,
@@ -153,10 +176,16 @@ class PlayScene implements Scene {
         if (collected) {
           this.waterMeter.addWater(0.15);
           this.gearTrain.impulse(2.8);
+          this.sfx.playSealCollect();
           this.feedback.spawn(this.player.x, this.player.y - 34, '+15% Water', '#2f6d92', 1.2);
+          if (this.mechanism.isUnlocked() && !this.unsealedPlayed) {
+            this.unsealedPlayed = true;
+            this.sfx.playUnsealed();
+          }
         }
         if (active && this.inkHazard.update(dt, this.player)) {
           this.waterMeter.addWater(-0.12);
+          this.sfx.playHurt();
           this.feedback.spawn(this.player.x, this.player.y - 34, '-12% Water', '#8b2f24', 1.2);
         }
       }
