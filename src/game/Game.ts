@@ -1,5 +1,6 @@
 import { Engine } from '../engine';
 import type { EngineContext, Scene } from '../engine';
+import { ClepsydraMechanism } from './ClepsydraMechanism';
 import { Environment } from './Environment';
 import { createParchmentCanvas } from './parchment';
 import { Player } from './Player';
@@ -60,6 +61,7 @@ class PlayScene implements Scene {
   private paused = false;
   private player = new Player(480, 270);
   private environment = new Environment(960, 540);
+  private mechanism = new ClepsydraMechanism();
 
   constructor(private readonly parchment: HTMLCanvasElement) {}
 
@@ -67,6 +69,7 @@ class PlayScene implements Scene {
     this.paused = false;
     this.environment = new Environment(engine.width, engine.height);
     this.player = new Player(engine.width / 2, engine.height - 96);
+    this.mechanism = new ClepsydraMechanism();
   }
 
   update(dt: number, engine: EngineContext): void {
@@ -80,6 +83,9 @@ class PlayScene implements Scene {
     }
 
     if (!this.paused) {
+      if (engine.input.wasPressed('KeyR')) {
+        this.mechanism.reset();
+      }
       this.environment.update(dt);
       this.player.update(
         dt,
@@ -92,6 +98,7 @@ class PlayScene implements Scene {
         },
         this.environment.platforms
       );
+      this.mechanism.update(dt, this.player.getAABB());
     }
   }
 
@@ -100,6 +107,7 @@ class PlayScene implements Scene {
     ctx.drawImage(this.parchment, 0, 0, width, height);
 
     this.environment.render(ctx);
+    this.mechanism.render(ctx, width);
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
